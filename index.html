@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1a5fb4">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Sudoku</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <header class="bar">
+    <select id="level" aria-label="Difficulty">
+      <option>Easy</option>
+      <option>Medium</option>
+      <option>Hard</option>
+    </select>
+    <button id="newBtn" class="btn">New game</button>
+    <span id="timer">00:00</span>
+  </header>
+
+  <div id="board" role="grid" aria-label="Sudoku board"></div>
+  <div id="status" aria-live="polite"></div>
+
+  <div class="tools">
+    <button id="notesBtn" class="tool">Notes: <b>OFF</b></button>
+    <button id="eraseBtn" class="tool">Erase</button>
+    <button id="undoBtn" class="tool">Undo</button>
+    <button id="redoBtn" class="tool">Redo</button>
+  </div>
+  <div id="pad"></div>
+</main>
+
+<div id="overlay" hidden>
+  <div class="card">
+    <h2>Solved!</h2>
+    <p id="winText"></p>
+    <button id="winNew" class="btn">New game</button>
+  </div>
+</div>
+
+<script src="logic.js"></script>
+<script src="state.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
