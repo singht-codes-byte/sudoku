@@ -118,4 +118,48 @@ test("corrupt saves rejected", () => {
   assert.throws(() => GameState.fromJSON(bad));
 });
 
+test("reset restores the original puzzle, timer and mistakes", () => {
+  const { puzzle, solution, st, i } = fresh();
+  const given = L.PEERS[i].find((p) => puzzle[p]);
+  st.setNumber(i, puzzle[given]); // a mistake
+  st.toggleNote(puzzle.findIndex((v, k) => v === 0 && k !== i), 4);
+  st.elapsed = 99000;
+  assert.strictEqual(st.mistakes, 1);
+  st.reset();
+  assert.deepStrictEqual(st.values, puzzle);
+  assert.ok(st.notes.every((n) => n === 0));
+  assert.strictEqual(st.elapsed, 0);
+  assert.strictEqual(st.mistakes, 0);
+  assert.ok(!st.canUndo());
+});
+
+test("mistakes counted, not refunded by undo, and saved", () => {
+  const { puzzle, st, i } = fresh();
+  st.setNumber(i, puzzle[L.PEERS[i].find((p) => puzzle[p])]);
+  st.undo();
+  assert.strictEqual(st.mistakes, 1);
+  const back = GameState.fromJSON(JSON.parse(JSON.stringify(st.toJSON())));
+  assert.strictEqual(back.mistakes, 1);
+});
+
+test("puzzleKey is stable while playing", () => {
+  const { solution, st, i } = fresh();
+  const k = st.puzzleKey();
+  st.setNumber(i, solution[i]);
+  assert.strictEqual(st.puzzleKey(), k);
+  assert.strictEqual(k.length, 81);
+});
+
+test("scoring and stars", () => {
+  const E = GameState.evaluate;
+  assert.deepStrictEqual(E("Easy", 0, 0), { score: 2000, stars: 3 });
+  assert.strictEqual(E("Easy", 300000, 0).stars, 3);
+  assert.strictEqual(E("Easy", 300001, 0).stars, 2);
+  assert.strictEqual(E("Easy", 100000, 3).stars, 1);
+  assert.strictEqual(E("Easy", 900000, 0).score, 1000); // bonus gone after 3x par
+  assert.strictEqual(E("Hard", 0, 2).score, 6000 - 600);
+  assert.ok(E("Hard", 600000, 0).score > E("Easy", 0, 0).score);
+  assert.ok(E("Easy", 60000, 0).score > E("Easy", 120000, 0).score);
+});
+
 console.log("\n" + passed + " passed" + (process.exitCode ? " (with failures)" : ""));

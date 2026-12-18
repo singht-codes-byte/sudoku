@@ -21,6 +21,7 @@
       this.values = (o.values || o.puzzle).slice();
       this.notes = o.notes ? o.notes.slice() : new Array(81).fill(0); // bit d set = note d
       this.elapsed = o.elapsed || 0; // milliseconds
+      this.mistakes = o.mistakes || 0; // numbers placed that broke a rule
       this._undo = [];
       this._redo = [];
     }
@@ -94,6 +95,8 @@
       if (!this.peerHas(i, d)) {
         const mask = ~(1 << d);
         for (const p of L.PEERS[i]) this.notes[p] &= mask;
+      } else {
+        this.mistakes++; // undo does not refund mistakes
       }
       return true;
     }
@@ -112,6 +115,38 @@
       return false;
     }
 
+    // ---------- clear all / identity / scoring ----------
+    // Back to the original puzzle: no numbers, no notes, timer and mistakes reset.
+    reset() {
+      this.values = this.values.map((v, i) => (this.given[i] ? v : 0));
+      this.notes = new Array(81).fill(0);
+      this.elapsed = 0;
+      this.mistakes = 0;
+      this._undo = [];
+      this._redo = [];
+    }
+
+    // Unique id of the puzzle (its starting grid), used to keep one best score each.
+    puzzleKey() {
+      return this.values.map((v, i) => (this.given[i] ? v : 0)).join("");
+    }
+
+    // score = base + time bonus - mistake penalty.
+    //   base: Easy 1000, Medium 2000, Hard 3000
+    //   time bonus: up to +base, shrinking to 0 at 3x the par time
+    //   penalty: base/10 per mistake
+    // stars: 3 = within par time and no mistakes; 2 = within 2x par and <= 2 mistakes; else 1
+    static evaluate(level, elapsedMs, mistakes) {
+      const base = { Easy: 1000, Medium: 2000, Hard: 3000 }[level];
+      const par = { Easy: 5, Medium: 10, Hard: 20 }[level] * 60000;
+      const bonus = Math.round(base * Math.max(0, 1 - elapsedMs / (3 * par)));
+      const score = Math.max(0, base + bonus - (base / 10) * mistakes);
+      let stars = 1;
+      if (elapsedMs <= par && mistakes === 0) stars = 3;
+      else if (elapsedMs <= 2 * par && mistakes <= 2) stars = 2;
+      return { score, stars };
+    }
+
     // ---------- save / load ----------
     toJSON() {
       return {
@@ -122,6 +157,7 @@
         values: this.values,
         notes: this.notes,
         elapsed: this.elapsed,
+        mistakes: this.mistakes,
       };
     }
 
@@ -143,9 +179,11 @@
       }
       const elapsed = Number(data.elapsed || 0);
       if (!Number.isFinite(elapsed) || elapsed < 0) throw new Error("invalid elapsed time");
+      const mistakes = data.mistakes === undefined ? 0 : data.mistakes;
+      if (!Number.isInteger(mistakes) || mistakes < 0) throw new Error("invalid mistakes");
       return new GameState({
         puzzle: data.puzzle, solution: data.solution, difficulty: data.difficulty,
-        values: data.values, notes: data.notes, elapsed,
+        values: data.values, notes: data.notes, elapsed, mistakes,
       });
     }
   }

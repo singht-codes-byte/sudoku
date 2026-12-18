@@ -1,5 +1,5 @@
 /* Service worker: makes the game work offline once it has been opened. */
-const CACHE = "sudoku-v1";
+const CACHE = "sudoku-v2";
 const ASSETS = [
   "./", "index.html", "style.css", "logic.js", "state.js", "app.js",
   "manifest.webmanifest", "icon-192.png", "icon-512.png",

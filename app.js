@@ -174,8 +174,125 @@
     running = false;
     clearSave();
     render();
-    $("winText").textContent = "You solved the " + game.difficulty + " puzzle in " + fmtTime(game.elapsed) + ".";
+    const res = GameState.evaluate(game.difficulty, game.elapsed, game.mistakes);
+    const rec = recordResult(res);
+    const stars = $("winStars");
+    stars.textContent = "";
+    for (let s = 1; s <= 3; s++) {
+      const span = document.createElement("span");
+      span.textContent = "\u2605";
+      if (s > res.stars) span.className = "off";
+      stars.appendChild(span);
+    }
+    let msg = "Score " + res.score + " \u00b7 " + game.difficulty + " \u00b7 " + fmtTime(game.elapsed) +
+      " \u00b7 " + game.mistakes + (game.mistakes === 1 ? " mistake" : " mistakes") + ".";
+    if (rec.first) msg += " Saved to history.";
+    else if (rec.improved) msg += " New best for this puzzle!";
+    else msg += " Your best for this puzzle is " + rec.best + ".";
+    $("winText").textContent = msg;
     $("overlay").hidden = false;
+  }
+
+  // ---------- clear all ----------
+  function clearAll() {
+    if (finished) return;
+    if (!window.confirm("Clear all your numbers and notes and restart the timer?")) return;
+    game.reset();
+    sel = 40;
+    running = true;
+    lastTick = Date.now();
+    setStatus("Board cleared. Timer restarted.");
+    render();
+    save();
+  }
+
+  // ---------- history (best score per puzzle) ----------
+  const HIST_KEY = "sudoku_history_v1";
+
+  function loadHistory() {
+    try {
+      const a = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+      return Array.isArray(a) ? a : [];
+    } catch (e) { return []; }
+  }
+
+  function recordResult(res) {
+    const hist = loadHistory();
+    const key = game.puzzleKey();
+    const entry = {
+      key: key,
+      difficulty: game.difficulty,
+      stars: res.stars,
+      score: res.score,
+      time: game.elapsed,
+      mistakes: game.mistakes,
+      date: Date.now(),
+      puzzle: game.toJSON().puzzle,
+      solution: game.solution,
+    };
+    const idx = hist.findIndex(function (e) { return e.key === key; });
+    const out = { first: idx < 0, improved: false, best: res.score };
+    if (idx < 0) {
+      hist.push(entry);
+    } else if (res.score > hist[idx].score) {
+      hist[idx] = entry; // keep only the best score for a puzzle
+      out.improved = true;
+    } else {
+      out.best = hist[idx].score;
+    }
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(hist)); }
+    catch (e) { setStatus("Warning: could not save history."); }
+    return out;
+  }
+
+  function openHistory() {
+    const list = $("histList");
+    list.textContent = "";
+    const hist = loadHistory().sort(function (a, b) { return b.date - a.date; });
+    if (!hist.length) {
+      const p = document.createElement("div");
+      p.className = "empty";
+      p.textContent = "No solved puzzles yet.";
+      list.appendChild(p);
+    }
+    hist.forEach(function (e) {
+      const row = document.createElement("div");
+      row.className = "hrow";
+      const t = document.createElement("div");
+      t.className = "t";
+      t.textContent = e.difficulty + " \u00b7 " + e.score + " pts";
+      const st = document.createElement("span");
+      st.className = "stars";
+      st.textContent = "\u2605".repeat(e.stars) + "\u2606".repeat(3 - e.stars);
+      t.appendChild(st);
+      const m = document.createElement("div");
+      m.className = "m";
+      m.textContent = fmtTime(e.time) + " \u00b7 " + e.mistakes + " mistakes \u00b7 " +
+        new Date(e.date).toLocaleDateString();
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = "Replay";
+      b.addEventListener("click", function () { replay(e); });
+      row.append(t, m, b);
+      list.appendChild(row);
+    });
+    $("histOverlay").hidden = false;
+  }
+
+  function replay(e) {
+    if (!confirmDiscard()) return;
+    try {
+      const g = GameState.fromJSON({
+        version: 1, difficulty: e.difficulty, puzzle: e.puzzle, solution: e.solution,
+        values: e.puzzle, notes: new Array(81).fill(0), elapsed: 0,
+      });
+      $("histOverlay").hidden = true;
+      loadGame(g);
+      setStatus("Replaying a solved puzzle.");
+      save();
+    } catch (err) {
+      setStatus("Could not load that puzzle.");
+    }
   }
 
   // ---------- input ----------
@@ -214,6 +331,9 @@
   });
   $("notesBtn").addEventListener("click", toggleNotes);
   $("eraseBtn").addEventListener("click", erase);
+  $("clearBtn").addEventListener("click", clearAll);
+  $("historyBtn").addEventListener("click", openHistory);
+  $("histClose").addEventListener("click", function () { $("histOverlay").hidden = true; });
   $("undoBtn").addEventListener("click", undo);
   $("redoBtn").addEventListener("click", redo);
   $("newBtn").addEventListener("click", function () { this.blur(); newGame(); });

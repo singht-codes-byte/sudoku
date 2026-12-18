@@ -34,11 +34,25 @@
     <button id="redoBtn" class="tool">Redo</button>
   </div>
   <div id="pad"></div>
+  <div class="tools two">
+    <button id="clearBtn" class="tool">Clear all</button>
+    <button id="historyBtn" class="tool">History</button>
+  </div>
 </main>
+
+<div id="histOverlay" hidden>
+  <div class="card wide">
+    <h2>Solved puzzles</h2>
+    <p class="hint">Best score per puzzle. Tap Replay to play it again.</p>
+    <div id="histList"></div>
+    <button id="histClose" class="btn">Close</button>
+  </div>
+</div>
 
 <div id="overlay" hidden>
   <div class="card">
     <h2>Solved!</h2>
+    <div id="winStars" class="stars"></div>
     <p id="winText"></p>
     <button id="winNew" class="btn">New game</button>
   </div>
